@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- PWA Setup -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#E31837">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SBM App">
+    <title>Sales Builder Daily Activity System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- SheetJS for Excel Import/Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- html2pdf.js for PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Flatpickr for Date Formatting (DD/MM/YYYY) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="logo-container">
+                <div class="logo-text">
+                    <span class="logo-primary">SBM</span>
+                    <span class="logo-secondary">System</span>
+                </div>
+            </div>
+            
+            <nav class="nav-menu">
+                <button class="nav-item active" data-target="schedule-view">
+                    <span class="icon">📅</span>
+                    Daily Schedule
+                </button>
+                <button class="nav-item" data-target="prospects-view">
+                    <span class="icon">👥</span>
+                    Prospect List
+                </button>
+                <button class="nav-item" data-target="reflection-view">
+                    <span class="icon">✨</span>
+                    Self Reflection
+                </button>
+                <button class="nav-item" data-target="weekly-view" style="margin-top: 16px; border-top: 1px solid rgba(255,255,255,0.05); border-radius: 0; padding-top: 24px;">
+                    <span class="icon">📈</span>
+                    Weekly Summary
+                </button>
+                <button class="nav-item" data-target="moderator-view">
+                    <span class="icon">📊</span>
+                    SBM for Moderator
+                </button>
+            </nav>
+
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <header class="top-header">
+                <div class="page-title">
+                    <h1 id="view-title">Daily Activity Template</h1>
+                    <div class="header-selectors">
+                        <div class="selector-group">
+                            <span class="selector-icon">👤</span>
+                            <input type="text" id="agent-selector-name" list="agent-list" placeholder="Select Agent...">
+                            <datalist id="agent-list"></datalist>
+                        </div>
+                        <div class="selector-group">
+                            <span class="selector-icon">📅</span>
+                            <input type="text" id="current-date" placeholder="Date...">
+                        </div>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <!-- Language Toggle -->
+                    <button class="btn btn-outline" id="lang-btn" title="Toggle Language">🌐 中文</button>
+                    <!-- Excel Action Buttons -->
+                    <input type="file" id="import-excel-input" accept=".xlsx, .xls" style="display: none;">
+                    <button class="btn btn-outline" id="import-btn" title="Import from Excel">📥 Import Excel</button>
+                    <button class="btn btn-outline" id="export-btn" title="Export to Excel">📤 Export Excel</button>
+                    <button class="btn btn-outline" id="pdf-btn" title="Generate PDF Report">📄 Export PDF</button>
+                    <!-- PWA Install Button -->
+                    <button class="btn btn-success" id="pwa-install-btn" style="display: none;">📲 Install App</button>
+                    
+                    <button class="btn btn-primary" id="save-btn">Save Progress</button>
+                    <button class="btn btn-outline" id="clear-btn">Clear Day</button>
+                </div>
+            </header>
+
+            <div class="content-wrapper">
+                
+                <!-- View 1: Daily Schedule -->
+                <section id="schedule-view" class="view-section active-view">
+                    <div class="table-container fade-in">
+                        <table class="schedule-table">
+                            <thead>
+                                <tr class="header-row grouped-header">
+                                    <th rowspan="2" class="col-time">Time</th>
+                                    <th colspan="2" class="col-combined">Name of Person or Activity Indicate A<br>(Approach), F (Field Work), O (Office)</th>
+                                    <th colspan="2">Approach</th>
+                                    <th colspan="2">Prospecting</th>
+                                    <th colspan="2">Selling Calls</th>
+                                    <th colspan="2">Seen Calls</th>
+                                    <th colspan="2">Fact-finding</th>
+                                    <th rowspan="2" class="col-n_narrow">New Case<br>Opened</th>
+                                    <th rowspan="2" class="col-n_narrow">Closing<br>Interview</th>
+                                    <th rowspan="2" class="col-n_narrow">Case<br>Submitted</th>
+                                    <th rowspan="2" class="col-n_narrow">TPC</th>
+                                    <th colspan="5" class="col-recruit" style="background-color: #FFFF00; color: #000; border-bottom: 2px solid #CCCC00;">Recruitment Record</th>
+                                </tr>
+                                <tr class="header-row sub-header">
+                                    <th class="col-afo">A/F/O</th>
+                                    <th class="col-activity">Activity</th>
+                                    <th>Contacts</th>
+                                    <th>Appts<br>Made</th>
+                                    <th>Referred<br>Leads</th>
+                                    <th>Other<br>Leads</th>
+                                    <th>Night<br>Only</th>
+                                    <th>Total<br>(Day&Night)</th>
+                                    <th>New</th>
+                                    <th>Old</th>
+                                    <th>Full FF</th>
+                                    <th>Other</th>
+                                    <th style="background-color: #FFFFE0; color: #000;">Leads</th>
+                                    <th style="background-color: #FFFFE0; color: #000;">Approach</th>
+                                    <th style="background-color: #FFFFE0; color: #000;">Career<br>Presentation (1 to 1)</th>
+                                    <th style="background-color: #FFFFE0; color: #000;">Invite to ABYB<br>GBYB /meet Leader</th>
+                                    <th style="background-color: #FFFFE0; color: #000;">Contract</th>
+                                </tr>
+                                <tr class="benchmark-row">
+                                    <th class="col-time" style="background: #F9FAFB; border-bottom: 2px solid var(--border-color);"></th>
+                                    <th colspan="2" class="benchmark-label" style="text-align: right; padding-right: 16px;">Weekly Benchmark</th>
+                                    <th>35</th>
+                                    <th>12</th>
+                                    <th>15</th>
+                                    <th>15</th>
+                                    <th>3</th>
+                                    <th>25</th>
+                                    <th>12</th>
+                                    <th>10</th>
+                                    <th>5</th>
+                                    <th>5</th>
+                                    <th>5</th>
+                                    <th>5</th>
+                                    <th>2</th>
+                                    <th></th>
+                                    <th>30</th>
+                                    <th>30</th>
+                                    <th>5</th>
+                                    <th>5</th>
+                                    <th>1</th>
+                                </tr>
+                            </thead>
+                            <tbody id="schedule-body">
+                                <!-- JS will populate 07:00am to 11:00pm rows here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- View 2: Prospect List -->
+                <section id="prospects-view" class="view-section hidden-view">
+                    <div class="prospects-grid fade-in">
+                        <div class="prospects-column">
+                            <table class="prospect-table">
+                                <thead>
+                                    <tr>
+                                        <th>No.</th>
+                                        <th>Prospect Name</th>
+                                        <th>Contacts<br>(Yes or No)</th>
+                                        <th>Appointment Made<br>(Yes or No)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="prospect-col-1">
+                                    <!-- JS rows 1-10 -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="prospects-column">
+                            <table class="prospect-table">
+                                <thead>
+                                    <tr>
+                                        <th>No.</th>
+                                        <th>Prospect Name</th>
+                                        <th>Contacts<br>(Yes or No)</th>
+                                        <th>Appointment Made<br>(Yes or No)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="prospect-col-2">
+                                    <!-- JS rows 11-20 -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- View 3: Self Reflection & Hours -->
+                <section id="reflection-view" class="view-section hidden-view">
+                    <div class="reflection-grid fade-in">
+                        
+                        <!-- Hours Worked -->
+                        <div class="card hours-card">
+                            <div class="card-header">
+                                <h3>Today's Hours Worked</h3>
+                            </div>
+                            <div class="card-body">
+                                <table class="hours-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Category</th>
+                                            <th>Total Hours</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>Approach</td>
+                                            <td><input type="number" step="0.5" id="hours-approach" min="0" class="metric-input"></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Field (including Traveling)</td>
+                                            <td><input type="number" step="0.5" id="hours-field" min="0" class="metric-input"></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Office</td>
+                                            <td><input type="number" step="0.5" id="hours-office" min="0" class="metric-input"></td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="total-row">
+                                            <td>Total Hours Worked</td>
+                                            <td id="hours-total" class="computed-value">0.0</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Self Reflection -->
+                        <div class="card reflection-card">
+                            <div class="card-header bg-purple">
+                                <h3>Self-Reflection</h3>
+                                <p>How do you feel about your Sales Builder Activities for today?</p>
+                            </div>
+                            <div class="card-body form-grid">
+                                <div class="input-group">
+                                    <label>Strength (What Went Well):</label>
+                                    <textarea id="ref-strength" rows="3" placeholder="I was able to..."></textarea>
+                                </div>
+                                <div class="input-group">
+                                    <label>Improvement Area:</label>
+                                    <textarea id="ref-improvement" rows="3" placeholder="I need to improve on..."></textarea>
+                                </div>
+                                <div class="input-group">
+                                    <label>Action Plan:</label>
+                                    <textarea id="ref-action" rows="3" placeholder="Tomorrow I will..."></textarea>
+                                </div>
+                                <div class="input-group">
+                                    <label>Remarks:</label>
+                                    <textarea id="ref-remarks" rows="2" placeholder="Addition notes..."></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- View 4: Weekly Summary -->
+                <section id="weekly-view" class="view-section hidden-view">
+                    <div class="weekly-controls" style="margin-bottom: 24px; display: flex; align-items: center; gap: 16px;">
+                        <label style="font-weight: 500;">Select Week (Pick any day):</label>
+                        <input type="text" id="week-picker" class="metric-input" style="width: 240px; text-align: left;" placeholder="Select a date...">
+                        <span id="week-range-display" style="font-weight: 600; color: var(--primary);"></span>
+                    </div>
+
+                    <div class="table-container fade-in">
+                        <table class="schedule-table">
+                            <thead>
+                                <tr class="header-row grouped-header">
+                                    <th rowspan="2" class="col-time">Day</th>
+                                    <th colspan="2">Approach</th>
+                                    <th colspan="2">Prospecting</th>
+                                    <th colspan="2">Selling Calls</th>
+                                    <th colspan="2">Seen Calls</th>
+                                    <th colspan="2">Fact-finding</th>
+                                    <th rowspan="2" class="col-n_narrow">New Case<br>Opened</th>
+                                    <th rowspan="2" class="col-n_narrow">Closing<br>Interview</th>
+                                    <th rowspan="2" class="col-n_narrow">Case<br>Submitted</th>
+                                    <th rowspan="2" class="col-n_narrow">TPC</th>
+                                    <th colspan="5" class="col-recruit" style="background-color: #FFFF00; color: #000; border-bottom: 2px solid #CCCC00;">Recruitment Record</th>
+                                </tr>
+                                <tr class="header-row sub-header">
+                                    <th>Contacts</th>
+                                    <th>Appts<br>Made</th>
+                                    <th>Referred<br>Leads</th>
+                                    <th>Other<br>Leads</th>
+                                    <th>Night<br>Only</th>
+                                    <th>Total<br>(Day&Night)</th>
+                                    <th>New</th>
+                                    <th>Old</th>
+                                    <th>Full FF</th>
+                                    <th>Other</th>
+                                    <th style="background-color: #FFFFE0; color: #000;">Leads</th>
+                                    <th style="background-color: #FFFFE0; color: #000;">Approach</th>
+                                    <th style="background-color: #FFFFE0; color: #000;">Career<br>Presentation (1 to 1)</th>
+                                    <th style="background-color: #FFFFE0; color: #000;">Invite to ABYB<br>GBYB /meet Leader</th>
+                                    <th style="background-color: #FFFFE0; color: #000;">Contract</th>
+                                </tr>
+                                <tr class="benchmark-row">
+                                    <th class="col-time" style="background: #F9FAFB; border-bottom: 2px solid var(--border-color); text-align: right; padding-right: 16px;">Weekly Benchmark</th>
+                                    <th>35</th>
+                                    <th>12</th>
+                                    <th>15</th>
+                                    <th>15</th>
+                                    <th>3</th>
+                                    <th>25</th>
+                                    <th>12</th>
+                                    <th>10</th>
+                                    <th>5</th>
+                                    <th>5</th>
+                                    <th>5</th>
+                                    <th>5</th>
+                                    <th>2</th>
+                                    <th></th>
+                                    <th>30</th>
+                                    <th>30</th>
+                                    <th>5</th>
+                                    <th>5</th>
+                                    <th>1</th>
+                                </tr>
+                            </thead>
+                            <tbody id="weekly-body">
+                                <!-- JS will populate Monday to Sunday and Grand Total -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="reflection-grid fade-in" style="margin-top: 32px; max-width: 500px; margin-left: 0;">
+                        <!-- Weekly Hours Worked -->
+                        <div class="card hours-card">
+                            <div class="card-header" style="background: var(--tbl-blue); color: #1E4E79;">
+                                <h3>Weekly Hours Worked</h3>
+                            </div>
+                            <div class="card-body">
+                                <table class="hours-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Category</th>
+                                            <th>Total Hours</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>Approach</td>
+                                            <td id="w-hours-approach" style="text-align: center; font-weight: 500;">0.0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Field (including Traveling)</td>
+                                            <td id="w-hours-field" style="text-align: center; font-weight: 500;">0.0</td>
+                                        </tr>
+                                        <tr>
+                                            <td>Office</td>
+                                            <td id="w-hours-office" style="text-align: center; font-weight: 500;">0.0</td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="total-row">
+                                            <td>Total Weekly Hours</td>
+                                            <td id="w-hours-total" class="computed-value" style="text-align: center;">0.0</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- View 5: SBM for Moderator -->
+                <section id="moderator-view" class="view-section hidden-view">
+
+                    <div class="table-container fade-in">
+                        <table class="schedule-table mod-table">
+                            <thead>
+                                <tr>
+                                    <th colspan="20" class="mod-heading mod-border-b" style="padding: 16px;">
+                                        Sales Builder for Quantum Leap in Sales - Weekly Report from 
+                                        <input type="text" id="mod-start-date" class="metric-input" style="width:120px;" placeholder="dd/mm/yyyy"> to 
+                                        <input type="text" id="mod-end-date" class="metric-input" style="width:120px;" placeholder="dd/mm/yyyy">
+                                        <button class="btn btn-primary" id="mod-pull-btn" style="margin-left: 12px; font-size: 13px; padding: 6px 12px;">🔄 Pull Agent Data</button>
+                                    </th>
+                                </tr>
+                                <tr>
+                                    <th rowspan="2" class="mod-agent-col mod-border-b">Agent Name</th>
+                                    <th colspan="2" class="mod-border-r">Approach</th>
+                                    <th colspan="2" class="mod-border-r">Prospecting</th>
+                                    <th colspan="2" class="mod-border-r">Selling Calls</th>
+                                    <th colspan="2" class="mod-border-r">Seen Calls</th>
+                                    <th colspan="2" class="mod-border-r">Fact-finding</th>
+                                    <th rowspan="2" class="col-n_narrow mod-border-r mod-border-b">New Cases<br>Opened</th>
+                                    <th rowspan="2" class="col-n_narrow mod-border-r mod-border-b">Closing<br>Interview</th>
+                                    <th rowspan="2" class="col-n_narrow mod-border-r mod-border-b">Case<br>Sumitted</th>
+                                    <th rowspan="2" class="col-n_narrow mod-border-r mod-border-b">TPC</th>
+                                    <th colspan="3" class="mod-border-r">Allocation of Hours</th>
+                                    <th rowspan="2" class="col-n_narrow mod-border-b" style="width: 80px;">Total Hours<br>Worked</th>
+                                </tr>
+                                <tr class="mod-border-b">
+                                    <th>Contacts</th>
+                                    <th class="mod-border-r">Appointment<br>Made</th>
+                                    <th>Referred<br>Leads</th>
+                                    <th class="mod-border-r">Other<br>Leads</th>
+                                    <th>Night Only<br>(after 6pm)</th>
+                                    <th class="mod-border-r">Total<br>(Night & Day)</th>
+                                    <th>New</th>
+                                    <th class="mod-border-r">Old</th>
+                                    <th>Full FF</th>
+                                    <th class="mod-border-r">Other</th>
+                                    <th>Approach</th>
+                                    <th>Field</th>
+                                    <th class="mod-border-r">Office</th>
+                                </tr>
+                                <tr class="mod-border-b mod-bg-blue">
+                                    <th class="mod-agent-col mod-bg-blue" style="text-align: right !important; padding-right: 8px;">Weekly Benchmark</th>
+                                    <th>35</th>
+                                    <th class="mod-border-r">12</th>
+                                    <th>15</th>
+                                    <th class="mod-border-r">15</th>
+                                    <th>3</th>
+                                    <th class="mod-border-r">25</th>
+                                    <th>12</th>
+                                    <th class="mod-border-r">10</th>
+                                    <th>5</th>
+                                    <th class="mod-border-r">5</th>
+                                    <th class="mod-border-r">5</th>
+                                    <th class="mod-border-r">5</th>
+                                    <th class="mod-border-r">2</th>
+                                    <th class="mod-border-r"></th>
+                                    <th>6.25</th>
+                                    <th>37.5</th>
+                                    <th class="mod-border-r">12.5</th>
+                                    <th>56.25</th>
+                                </tr>
+                            </thead>
+                            <tbody id="moderator-body">
+                                <!-- JS generates rows -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast">Data Saved Successfully</div>
+
+    <script src="script.js"></script>
+    <script>
+        // Register Service Worker for PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(registration => {
+                        console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                    })
+                    .catch(error => {
+                        console.log('ServiceWorker registration failed: ', error);
+                    });
+            });
+        }
+
+        // PWA Install Prompt handling
+        let deferredPrompt;
+        const installBtn = document.getElementById('pwa-install-btn');
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            // Prevent Chrome 67 and earlier from automatically showing the prompt
+            e.preventDefault();
+            // Stash the event so it can be triggered later.
+            deferredPrompt = e;
+            // Update UI to notify the user they can add to home screen
+            if (installBtn) {
+                installBtn.style.display = 'inline-flex';
+                installBtn.style.alignItems = 'center';
+                installBtn.style.gap = '8px';
+            }
+        });
+
+        if (installBtn) {
+            installBtn.addEventListener('click', (e) => {
+                // hide our user interface that shows our A2HS button
+                installBtn.style.display = 'none';
+                // Show the prompt
+                deferredPrompt.prompt();
+                // Wait for the user to respond to the prompt
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('User accepted the A2HS prompt');
+                    } else {
+                        console.log('User dismissed the A2HS prompt');
+                    }
+                    deferredPrompt = null;
+                });
+            });
+        }
+
+        window.addEventListener('appinstalled', (evt) => {
+            console.log('SBM App was installed.');
+            if (installBtn) installBtn.style.display = 'none';
+        });
+    </script>
+</body>
+</html>
