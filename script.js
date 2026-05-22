@@ -103,6 +103,10 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById(target).classList.remove('hidden-view');
             document.getElementById(target).classList.add('active-view');
             viewTitle.textContent = viewTitles[target];
+
+            if (target === 'moderator-view' && typeof pullAllAgentData === 'function') {
+                pullAllAgentData();
+            }
         });
     });
 
@@ -247,6 +251,34 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    function saveModeratorNames() {
+        const names = [];
+        for(let i=1; i<=12; i++) {
+            const field = document.querySelector(`.mod-name-field[data-agent="${i}"]`);
+            if(field) names.push(field.value.trim());
+        }
+        localStorage.setItem('sbm_mod_agent_names', JSON.stringify(names));
+    }
+
+    function loadModeratorNames() {
+        const raw = localStorage.getItem('sbm_mod_agent_names');
+        if(raw) {
+            const names = JSON.parse(raw);
+            names.forEach((name, idx) => {
+                const field = document.querySelector(`.mod-name-field[data-agent="${idx+1}"]`);
+                if(field) field.value = name;
+            });
+        } else {
+            // Default pre-filled names for the user
+            const defaults = ["SIM LIP GEAP", "SEE QI YANG"];
+            defaults.forEach((name, idx) => {
+                const field = document.querySelector(`.mod-name-field[data-agent="${idx+1}"]`);
+                if(field) field.value = name;
+            });
+            saveModeratorNames();
+        }
+    }
+
     function showToast(msg) {
         if(!toast) return;
         toast.textContent = msg;
@@ -325,7 +357,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.querySelectorAll('#schedule-body .cell-input').forEach(input => {
                     const t = input.getAttribute('data-time');
                     const c = input.getAttribute('data-col');
-                    if(data.schedule[t] && data.schedule[t][c]) {
+                    if(data.schedule[t] && data.schedule[t][c] !== undefined && data.schedule[t][c] !== null) {
                         input.value = data.schedule[t][c];
                     }
                 });
@@ -334,7 +366,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.querySelectorAll('.prospect-input').forEach(input => {
                     const id = input.getAttribute('data-p-id');
                     const col = input.getAttribute('data-p-col');
-                    if(data.prospects[id] && data.prospects[id][col]) {
+                    if(data.prospects[id] && data.prospects[id][col] !== undefined && data.prospects[id][col] !== null) {
                         input.value = data.prospects[id][col];
                     }
                 });
@@ -349,6 +381,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             }
         }
+        loadModeratorNames(); // Ensure global moderator names are loaded
         if (typeof calculateModeratorTotals === 'function') {
             calculateModeratorTotals();
         }
@@ -366,7 +399,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let saveTimeout;
     document.querySelectorAll('input, select, textarea').forEach(input => {
         if (input !== dateInput) {
-            input.addEventListener('change', () => {
+            input.addEventListener('input', () => { // Changed from 'change' to 'input'
                 clearTimeout(saveTimeout);
                 saveTimeout = setTimeout(saveData, 1000);
             });
@@ -736,6 +769,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         const gtHrs = document.getElementById('mod-grand-total');
         if(gtHrs) gtHrs.textContent = grandTotalHrs > 0 ? grandTotalHrs.toFixed(2) : '0.00';
+        
+        saveModeratorNames(); // Save names whenever data is updated
     }
 
     window.calculateModeratorTotals = calculateModeratorTotals;
@@ -751,78 +786,120 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Initialize Moderator View Date Pickers
+    const modStartPicker = document.getElementById('mod-start-date');
+    const modEndPicker = document.getElementById('mod-end-date');
+    if(modStartPicker && modEndPicker) {
+        // Find current week range to pre-fill
+        const today = new Date();
+        const monday = getMonday(today);
+        const sunday = new Date(monday);
+        sunday.setDate(monday.getDate() + 6);
+
+        flatpickr(modStartPicker, {
+            dateFormat: "d/m/Y",
+            defaultDate: monday,
+            onChange: () => { if(modBody) pullAllAgentData(); }
+        });
+        flatpickr(modEndPicker, {
+            dateFormat: "d/m/Y",
+            defaultDate: sunday,
+            onChange: () => { if(modBody) pullAllAgentData(); }
+        });
+    }
+
     // ---- 8b. Pull Data from Agents Logic ----
     const pullBtn = document.getElementById('mod-pull-btn');
+
+    function pullAllAgentData() {
+        const startInput = document.getElementById('mod-start-date');
+        const endInput = document.getElementById('mod-end-date');
+        
+        if(!startInput.value || !endInput.value) return;
+
+        const parseDate = (str) => {
+            const parts = str.split('/');
+            return new Date(parts[2], parts[1]-1, parts[0]);
+        };
+
+        const startDate = parseDate(startInput.value);
+        const endDate = parseDate(endInput.value);
+
+        // Mapping Moderator Col -> Individual Col
+        const mapping = {
+            'm_contacts': 'c_contact', 'm_appt': 'c_appt', 'm_ref': 'p_ref', 'm_other': 'p_other',
+            'm_night': 's_night', 'm_total': 's_total', 'm_new': 'sc_new', 'm_old': 'sc_old',
+            'm_full': 'f_full', 'm_other_ff': 'f_other', 'm_nc': 'nc_open', 'm_ci': 'ci_close',
+            'm_cs': 'cs_submit', 'm_tpc': 'tpc'
+        };
+
+        for(let i=1; i<=12; i++) {
+            const nameField = document.querySelector(`.mod-name-field[data-agent="${i}"]`);
+            const agentName = nameField.value.trim();
+            if(!agentName) {
+                 // Clear row if no name
+                 window.modCols.forEach(col => {
+                    const input = document.querySelector(`.mod-input[data-agent="${i}"][data-mod-col="${col}"]`);
+                    if(input) input.value = '';
+                });
+                continue;
+            }
+
+            let totals = {};
+            window.modCols.forEach(c => totals[c] = 0);
+
+            let d = new Date(startDate);
+            while(d <= endDate) {
+                const dateStr = formatDate(d);
+                const key = `sbm_data_${agentName}_${dateStr}`;
+                const raw = localStorage.getItem(key);
+                if(raw) {
+                    const data = JSON.parse(raw);
+                    if(data.schedule) {
+                        Object.values(data.schedule).forEach(row => {
+                            for(let mCol in mapping) {
+                                const val = parseFloat(row[mapping[mCol]]);
+                                if(!isNaN(val)) totals[mCol] += val;
+                            }
+                        });
+                    }
+                    if(data.hours) {
+                        totals['m_h_appr'] += parseFloat(data.hours.approach) || 0;
+                        totals['m_h_field'] += parseFloat(data.hours.field) || 0;
+                        totals['m_h_office'] += parseFloat(data.hours.office) || 0;
+                    }
+                }
+                d.setDate(d.getDate() + 1);
+            }
+
+            // Update inputs
+            window.modCols.forEach(col => {
+                const input = document.querySelector(`.mod-input[data-agent="${i}"][data-mod-col="${col}"]`);
+                if(input) {
+                    input.value = totals[col] > 0 ? (['m_h_appr', 'm_h_field', 'm_h_office', 'm_tpc'].includes(col) ? totals[col].toFixed(2) : totals[col]) : '';
+                }
+            });
+        }
+        calculateModeratorTotals();
+    }
+
     if(pullBtn) {
         pullBtn.addEventListener('click', () => {
-            const startInput = document.getElementById('mod-start-date');
-            const endInput = document.getElementById('mod-end-date');
-            
-            if(!startInput.value || !endInput.value) {
-                alert(currentLang === 'zh' ? '请先选择开始和结束日期' : 'Please select start and end dates first');
-                return;
-            }
-
-            const parseDate = (str) => {
-                const parts = str.split('/');
-                return new Date(parts[2], parts[1]-1, parts[0]);
-            };
-
-            const startDate = parseDate(startInput.value);
-            const endDate = parseDate(endInput.value);
-
-            // Mapping Moderator Col -> Individual Col
-            const mapping = {
-                'm_contacts': 'c_contact', 'm_appt': 'c_appt', 'm_ref': 'p_ref', 'm_other': 'p_other',
-                'm_night': 's_night', 'm_total': 's_total', 'm_new': 'sc_new', 'm_old': 'sc_old',
-                'm_full': 'f_full', 'm_other_ff': 'f_other', 'm_nc': 'nc_open', 'm_ci': 'ci_close',
-                'm_cs': 'cs_submit', 'm_tpc': 'tpc'
-            };
-
-            for(let i=1; i<=12; i++) {
-                const nameField = document.querySelector(`.mod-name-field[data-agent="${i}"]`);
-                const agentName = nameField.value.trim();
-                if(!agentName) continue;
-
-                let totals = {};
-                window.modCols.forEach(c => totals[c] = 0);
-
-                let d = new Date(startDate);
-                while(d <= endDate) {
-                    const dateStr = formatDate(d);
-                    const key = `sbm_data_${agentName}_${dateStr}`;
-                    const raw = localStorage.getItem(key);
-                    if(raw) {
-                        const data = JSON.parse(raw);
-                        if(data.schedule) {
-                            Object.values(data.schedule).forEach(row => {
-                                for(let mCol in mapping) {
-                                    const val = parseFloat(row[mapping[mCol]]);
-                                    if(!isNaN(val)) totals[mCol] += val;
-                                }
-                            });
-                        }
-                        if(data.hours) {
-                            totals['m_h_appr'] += parseFloat(data.hours.approach) || 0;
-                            totals['m_h_field'] += parseFloat(data.hours.field) || 0;
-                            totals['m_h_office'] += parseFloat(data.hours.office) || 0;
-                        }
-                    }
-                    d.setDate(d.getDate() + 1);
-                }
-
-                // Update inputs
-                window.modCols.forEach(col => {
-                    const input = document.querySelector(`.mod-input[data-agent="${i}"][data-mod-col="${col}"]`);
-                    if(input) {
-                        input.value = totals[col] > 0 ? (['m_h_appr', 'm_h_field', 'm_h_office', 'm_tpc'].includes(col) ? totals[col].toFixed(2) : totals[col]) : '';
-                    }
-                });
-            }
-            calculateModeratorTotals();
+            pullAllAgentData();
             showToast(currentLang === 'zh' ? '已成功提取业务员数据' : 'Agent data pulled successfully');
         });
     }
+
+    // Auto-pull when name is entered or changed
+    document.querySelectorAll('.mod-name-field').forEach(field => {
+        field.addEventListener('change', () => {
+            saveModeratorNames();
+            pullAllAgentData();
+        });
+    });
+
     loadData();
-    loadWeeklyData(new Date());
+    // Also refresh weekly view if it's currently selected
+    const d = document.getElementById('week-picker')?._flatpickr?.selectedDates[0] || new Date();
+    loadWeeklyData(d);
 });

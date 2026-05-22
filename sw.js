@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sbm-app-cache-v2';
+const CACHE_NAME = 'sbm-app-cache-v3';
 const urlsToCache = [
   './',
   './index.html',
@@ -51,27 +51,28 @@ self.addEventListener('fetch', event => {
         if (response) {
           return response;
         }
+
         return fetch(event.request).then(
-          response => {
+          networkResponse => {
             // Check if we received a valid response
-            if(!response || response.status !== 200 || response.type !== 'basic') {
-              return response;
+            // We allow 'basic' (same-origin) and 'cors' (external CDNs)
+            if(!networkResponse || networkResponse.status !== 200 || (networkResponse.type !== 'basic' && networkResponse.type !== 'cors')) {
+              return networkResponse;
             }
 
-            // IMPORTANT: Clone the response. A response is a stream
-            // and because we want the browser to consume the response
-            // as well as the cache consuming the response, we need
-            // to clone it so we have two streams.
-            var responseToCache = response.clone();
+            // Clone the response for caching
+            var responseToCache = networkResponse.clone();
 
             caches.open(CACHE_NAME)
               .then(cache => {
                 cache.put(event.request, responseToCache);
               });
 
-            return response;
+            return networkResponse;
           }
-        );
+        ).catch(() => {
+          // If both fail, we could return a fallback page here if we had one
+        });
       })
   );
 });
